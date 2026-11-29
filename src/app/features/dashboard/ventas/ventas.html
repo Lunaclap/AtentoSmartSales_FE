@@ -1,6 +1,4 @@
-<app-page-head titulo="Ventas" [sub]="gerente ? 'Ventas del área · las devueltas a gestión se ven en Clientes' : 'Tus ventas y el avance de tu meta del mes'">
-  <button type="button" class="btn pri" (click)="formulario.set(true)">Nueva venta</button>
-</app-page-head>
+<app-page-head titulo="Ventas" [sub]="gerente ? 'Ventas del área · las devueltas a gestión se ven en Clientes' : 'Tus ventas y el avance de tu meta del mes · las nuevas ventas se registran desde Clientes'" />
 
 @if (meta(); as m) {
   <section class="kpis" aria-label="Avance de la meta del mes">
@@ -79,8 +77,4 @@
 
 @if (fichaId(); as id) {
   <app-client-drawer [clienteId]="id" (cerrar)="fichaId.set(null)" />
-}
-
-@if (formulario()) {
-  <app-gestion-form (guardado)="registrada($event)" (cancelar)="formulario.set(false)" />
 }

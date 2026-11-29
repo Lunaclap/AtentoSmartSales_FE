@@ -25,7 +25,9 @@ export class ClientesComponent implements OnInit {
   guion = guion; relativa = relativa; fechaCorta = fechaCorta; diasDesdeHoy = diasDesdeHoy;
 
   gerente = esGerente();
+  /** Una fila por número del cliente que se puede gestionar. */
   clientes = signal<Cliente[]>([]);
+  totalClientes = computed(() => new Set(this.clientes().map(c => c.id)).size);
   cargando = signal(true);
   error = signal('');
   catalogo = this.api.catalogo;
@@ -41,14 +43,15 @@ export class ClientesComponent implements OnInit {
   /** Cliente al que se le registra una venta; null = formulario cerrado. */
   ventaPara = signal<Cliente | null>(null);
 
-  columnas = ['DNI / CE', 'Nombres y apellidos', 'Campaña', 'Venc. campaña', 'Estado de gestión', 'Tipificación', 'Último contacto', 'Seguimiento', 'Acción'];
+  /** Una fila por número del cliente: los números con venta están en Ventas. */
+  columnas = ['DNI / CE', 'Nombres y apellidos', 'Teléfono', 'Campaña', 'Venc. campaña', 'Estado de gestión', 'Tipificación', 'Último contacto', 'Seguimiento', 'Acción'];
 
   lista = computed(() => {
     const q = sinTildes(this.busqueda().trim()), e = this.estado(), a = this.asesor();
     return this.clientes().filter(c =>
       (e === 'todos' || c.estadoGestion === e) &&
       (a === 'todos' || c.asesorId === a) &&
-      (!q || sinTildes(c.nombreCompleto).includes(q) || c.numeroDocumento.includes(q)));
+      (!q || sinTildes(c.nombreCompleto).includes(q) || c.numeroDocumento.includes(q) || !!c.telefono?.includes(q)));
   });
   visibles = computed(() => this.lista().slice(0, this.limite()));
 
