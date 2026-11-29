@@ -1,7 +1,7 @@
-import { Component, HostListener, Injector, OnInit, afterNextRender, inject, input, output, signal } from '@angular/core';
+import { Component, HostListener, Injector, OnInit, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ComercialService, esGerente, mensajeError } from '../../../core/services/comercial.service';
-import { Cliente, GestionRegistrada, NuevaGestion } from '../../../core/models/comercial.model';
+import { Cliente, GestionRegistrada, Linea, NuevaGestion } from '../../../core/models/comercial.model';
 import { IconComponent } from '../icon/icon';
 import { money } from '../../utils/formato';
 
@@ -62,17 +62,20 @@ const DESCRIPCION: Record<string, string> = {
             </div>
             <div class="field">
               <label for="g-tel">Teléfono *</label>
-              @if (telefonos().length > 1 && !otroNumero()) {
+              @if (lineas().length && !otroNumero()) {
                 <select id="g-tel" class="sel" name="tel" [ngModel]="g.telefono" (ngModelChange)="elegirTelefono($event)"
-                        [attr.aria-invalid]="err().telefono ? true : null">
-                  @for (t of telefonos(); track t) { <option [value]="t">{{ t }}</option> }
-                  @if (telefonos().length < maxTelefonos) { <option [value]="otro">Otro número…</option> }
+                        [attr.aria-invalid]="err().telefono ? true : null" aria-describedby="g-tel-h">
+                  @for (l of lineas(); track l.numero) {
+                    <option [value]="l.numero" [disabled]="!!l.ventaId">{{ etiquetaLinea(l) }}</option>
+                  }
+                  @if (lineas().length < maxTelefonos) { <option [value]="otro">+ Agregar otro número…</option> }
                 </select>
+                <span class="hint" id="g-tel-h">Los números con venta Pendiente o Cerrado no se pueden elegir.</span>
               } @else {
-                <input id="g-tel" class="inp" inputmode="numeric" maxlength="9" name="tel" [(ngModel)]="g.telefono" placeholder="9 dígitos"
+                <input id="g-tel" class="inp" inputmode="numeric" maxlength="9" name="tel" [(ngModel)]="g.telefono" placeholder="Nuevo número, 9 dígitos"
                        [attr.aria-invalid]="err().telefono ? true : null" />
-                @if (otroNumero()) {
-                  <button type="button" class="btn sm" style="justify-self:start" (click)="usarRegistrado()">Usar un número registrado</button>
+                @if (otroNumero() && libres() > 0) {
+                  <button type="button" class="btn sm" style="justify-self:start" (click)="usarRegistrado()">Elegir un número registrado</button>
                 }
               }
               <span class="err">{{ err().telefono }}</span>
@@ -95,6 +98,14 @@ const DESCRIPCION: Record<string, string> = {
               <span class="err">{{ err().correo }}</span>
             </div>
           </div>
+
+          @if (!otroNumero() && lineaSel()?.retorno; as r) {
+            <p class="aviso-ret" role="status">
+              <app-icon name="alert" />
+              <span>Cliente retornado {{ hace(r.dias) }} para la campaña <b>{{ r.campana }}</b> con la modalidad
+                <b>{{ r.modalidad }}</b> por <b>{{ money(r.monto) }}</b>.</span>
+            </p>
+          }
 
           <h3 class="sec-t">2. Oferta</h3>
           <div class="three">
@@ -200,9 +211,13 @@ export class GestionFormComponent implements OnInit {
   guardando = signal(false);
   /** El cliente ya existe: sus nombres y apellidos no se editan. */
   registrado = signal(false);
-  /** Números registrados del cliente; con más de uno, el teléfono es un combo. */
-  telefonos = signal<string[]>([]);
-  /** El asesor eligió "Otro número…": se muestra el campo de texto en lugar del combo. */
+  /** Números registrados del cliente: el teléfono es un combo que también permite agregar uno nuevo. */
+  lineas = signal<Linea[]>([]);
+  /** Números que se pueden elegir (sin venta Pendiente ni Cerrado). */
+  libres = computed(() => this.lineas().filter(l => !l.ventaId).length);
+  /** Número registrado elegido en el combo; muestra la alerta si viene de una venta devuelta. */
+  lineaSel = signal<Linea | null>(null);
+  /** El asesor eligió "Agregar otro número…": se muestra el campo de texto en lugar del combo. */
   otroNumero = signal(false);
   private telefonoPrevio = '';
   private docBuscado = '';
@@ -215,6 +230,9 @@ export class GestionFormComponent implements OnInit {
         if (!this.gerente) this.g.asesorId = cat.asesores[0]?.id ?? null;
         else if (c?.asesorId) this.g.asesorId = c.asesorId;
         if (c?.campana) this.g.campanaId = cat.campanas.find(x => x.nombre === c.campana)?.id ?? null;
+        // Si el número viene de una venta devuelta, se propone la misma oferta.
+        const l = this.lineaSel();
+        if (l?.retorno && !this.otroNumero()) this.seleccionar(l);
       },
       error: e => this.errorApi.set(mensajeError(e, 'No se pudieron cargar los catálogos.'))
     });
@@ -223,15 +241,43 @@ export class GestionFormComponent implements OnInit {
   private llenar(c: Cliente) {
     Object.assign(this.g, {
       tipoDocumento: c.tipoDocumento, numeroDocumento: c.numeroDocumento, nombres: c.nombres, apellidos: c.apellidos,
-      correo: c.correo ?? '', telefono: c.telefono ?? ''
+      correo: c.correo ?? ''
     });
     this.registrado.set(true);
-    this.telefonos.set(c.telefonos);
+    this.lineas.set(c.lineas);
+    // Se preselecciona el número de la fila; si ya tiene venta, el primero libre; si no hay ninguno, se agrega uno nuevo.
+    const libre = c.lineas.find(l => l.numero === c.telefono && !l.ventaId) ?? c.lineas.find(l => !l.ventaId);
+    if (libre) this.seleccionar(libre);
+    else { this.g.telefono = ''; this.lineaSel.set(null); this.otroNumero.set(true); }
+  }
+
+  /** Elige un número registrado; si viene de una venta devuelta, propone la misma campaña y modalidad. */
+  private seleccionar(l: Linea) {
+    this.g.telefono = l.numero;
+    this.lineaSel.set(l);
     this.otroNumero.set(false);
+    const cat = this.cat(), r = l.retorno;
+    if (cat && r) {
+      this.g.campanaId = cat.campanas.find(x => x.nombre === r.campana)?.id ?? this.g.campanaId;
+      this.g.modalidadId = cat.modalidades.find(x => x.nombre === r.modalidad)?.id ?? this.g.modalidadId;
+    }
+  }
+
+  etiquetaLinea(l: Linea) {
+    if (l.ventaId) return `${l.numero} · venta #${l.ventaId} ${l.estadoVenta}`;
+    return l.retorno ? `${l.numero} · retornado` : l.numero;
+  }
+
+  hace(dias: number) {
+    return dias <= 0 ? 'hoy' : dias === 1 ? 'hace 1 día' : `hace ${dias} días`;
   }
 
   elegirTelefono(valor: string) {
-    if (valor !== OTRO_NUMERO) { this.g.telefono = valor; return; }
+    if (valor !== OTRO_NUMERO) {
+      const l = this.lineas().find(x => x.numero === valor);
+      if (l) this.seleccionar(l);
+      return;
+    }
     this.telefonoPrevio = this.g.telefono;
     this.g.telefono = '';
     this.otroNumero.set(true);
@@ -239,8 +285,8 @@ export class GestionFormComponent implements OnInit {
   }
 
   usarRegistrado() {
-    this.g.telefono = this.telefonoPrevio;
-    this.otroNumero.set(false);
+    const l = this.lineas().find(x => x.numero === this.telefonoPrevio && !x.ventaId) ?? this.lineas().find(x => !x.ventaId);
+    if (l) this.seleccionar(l);
     afterNextRender(() => document.getElementById('g-tel')?.focus(), { injector: this.injector });
   }
 
@@ -249,7 +295,8 @@ export class GestionFormComponent implements OnInit {
     if (!this.registrado()) return;
     Object.assign(this.g, { nombres: '', apellidos: '', correo: '', telefono: '' });
     this.registrado.set(false);
-    this.telefonos.set([]);
+    this.lineas.set([]);
+    this.lineaSel.set(null);
     this.otroNumero.set(false);
   }
 
@@ -285,6 +332,7 @@ export class GestionFormComponent implements OnInit {
     if (!g.apellidos.trim()) e.apellidos = 'Escribe los apellidos.';
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g.correo.trim())) e.correo = 'Escribe un correo válido.';
     if (!/^9\d{8}$/.test(g.telefono.trim())) e.telefono = 'Debe tener 9 dígitos y empezar con 9.';
+    else if (this.lineas().some(l => l.numero === g.telefono.trim() && l.ventaId)) e.telefono = 'Ese número ya tiene una venta: elige otro o agrega uno nuevo.';
     if (!g.campanaId) e.campanaId = 'Elige la campaña.';
     if (!g.modalidadId) e.modalidadId = 'Elige la modalidad.';
     if (!g.asesorId) e.asesorId = 'Elige el asesor.';

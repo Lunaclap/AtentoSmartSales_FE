@@ -25,6 +25,8 @@ export interface Cliente {
   telefono: string | null;
   /** Todos los números del cliente; con más de uno, el formulario muestra un combo. */
   telefonos: string[];
+  /** Estado de cada número: los que tienen venta no se pueden gestionar. */
+  lineas: Linea[];
   campana: string | null;
   vencimientoCampana: string | null;
   estadoGestion: string;
@@ -33,6 +35,24 @@ export interface Cliente {
   seguimiento: string | null;
   asesorId: number | null;
   asesor: string | null;
+}
+
+/** Un número del cliente. Con ventaId (Pendiente o Cerrado) la línea no admite gestiones. */
+export interface Linea {
+  numero: string;
+  ventaId: number | null;
+  estadoVenta: string | null;
+  /** Su última venta se devolvió a gestión por pasar 3 días Pendiente. */
+  retorno: Retorno | null;
+}
+
+export interface Retorno {
+  ventaId: number;
+  fecha: string;
+  dias: number;
+  campana: string;
+  modalidad: string;
+  monto: number;
 }
 
 export interface Gestion {

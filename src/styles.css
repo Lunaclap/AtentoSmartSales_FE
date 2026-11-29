@@ -231,6 +231,8 @@ tr.click:hover td{background:var(--surface-2)}
 .imp:last-child{border:0}
 .imp b{font-family:var(--f-display);font-size:20px}
 .note{background:var(--accent-soft);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--ink)}
+.aviso-ret{display:flex;gap:10px;align-items:flex-start;margin:0;background:var(--warn-bg);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:13px}
+.aviso-ret app-icon{color:var(--warn);flex:none;margin-top:1px}
 .spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--grid);border-top-color:var(--accent);animation:spin .8s linear infinite;margin:0 auto 10px}
 @keyframes spin{to{transform:rotate(360deg)}}
 

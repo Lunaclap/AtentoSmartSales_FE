@@ -1,8 +1,8 @@
-<app-page-head titulo="Clientes" [sub]="(gerente ? 'Cartera del área' : 'Tu cartera') + ' · ' + clientes().length + ' clientes'" [fecha]="false" />
+<app-page-head titulo="Clientes" [sub]="(gerente ? 'Cartera del área' : 'Tu cartera') + ' · ' + totalClientes() + ' clientes · ' + clientes().length + ' líneas por gestionar'" [fecha]="false" />
 
 <div class="filters">
   <label class="sr" for="q">Buscar cliente</label>
-  <input id="q" class="inp" type="search" placeholder="Buscar por nombre o documento" autocomplete="off" style="min-width:260px"
+  <input id="q" class="inp" type="search" placeholder="Buscar por nombre, documento o teléfono" autocomplete="off" style="min-width:260px"
          [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event); limite.set(25)" />
   <label class="sr" for="est">Estado de gestión</label>
   <select id="est" class="sel" [ngModel]="estado()" (ngModelChange)="estado.set($event); limite.set(25)">
@@ -23,10 +23,11 @@
     <div class="empty"><div class="spin" role="status"></div>Cargando clientes…</div>
   } @else {
     <app-data-table [columnas]="columnas" [derecha]="['Acción']">
-      @for (c of visibles(); track c.id) {
+      @for (c of visibles(); track c.id + '-' + c.telefono) {
         <tr>
           <td class="mono">{{ c.numeroDocumento }}</td>
           <td class="nm"><b>{{ c.nombreCompleto }}</b>@if (gerente && c.asesor) {<span>{{ c.asesor }}</span>}</td>
+          <td class="mono">{{ guion(c.telefono) }}</td>
           <td><app-camp-chip [nombre]="c.campana" /></td>
           <td>{{ guion(c.vencimientoCampana) }}</td>
           <td><app-pill [p]="gestionPill(c.estadoGestion)" /></td>
@@ -45,7 +46,7 @@
           </div></td>
         </tr>
       } @empty {
-        <tr><td colspan="9" class="empty">{{ error() || 'Ningún cliente coincide con la búsqueda.' }}</td></tr>
+        <tr><td [attr.colspan]="columnas.length" class="empty">{{ error() || 'Ningún cliente coincide con la búsqueda.' }}</td></tr>
       }
     </app-data-table>
     @if (lista().length > limite()) {

@@ -4,11 +4,10 @@ import { PageHeadComponent } from '../../../shared/components/page-head/page-hea
 import { KpiCardComponent } from '../../../shared/components/kpi-card/kpi-card';
 import { DataTableComponent } from '../../../shared/components/data-table/data-table';
 import { CampChipComponent, PillComponent } from '../../../shared/components/pill/pill';
-import { GestionFormComponent } from '../../../shared/components/gestion-form/gestion-form';
 import { ClientDrawerComponent } from '../../../shared/components/client-drawer/client-drawer';
 import { ToastService } from '../../../shared/components/toast/toast';
 import { ComercialService, esGerente, mensajeError } from '../../../core/services/comercial.service';
-import { AvanceMeta, GestionRegistrada, Venta } from '../../../core/models/comercial.model';
+import { AvanceMeta, Venta } from '../../../core/models/comercial.model';
 import { fechaHora, guion, metaPill, money, num, pc, relativa, sinTildes, ventaPill } from '../../../shared/utils/formato';
 
 /**
@@ -19,7 +18,7 @@ import { fechaHora, guion, metaPill, money, num, pc, relativa, sinTildes, ventaP
   selector: 'app-ventas',
   standalone: true,
   imports: [FormsModule, PageHeadComponent, KpiCardComponent, DataTableComponent, PillComponent, CampChipComponent,
-    GestionFormComponent, ClientDrawerComponent],
+    ClientDrawerComponent],
   templateUrl: './ventas.html',
   styleUrl: './ventas.css'
 })
@@ -40,7 +39,6 @@ export class VentasComponent implements OnInit {
   campana = signal('todas');
   limite = signal(25);
 
-  formulario = signal(false);
   fichaId = signal<number | null>(null);
   cerrando = signal<number | null>(null);
 
@@ -86,11 +84,5 @@ export class VentasComponent implements OnInit {
       next: () => { this.cerrando.set(null); this.toast.show(`Venta #${v.id} marcada como Cerrado.`); this.cargar(); },
       error: e => { this.cerrando.set(null); this.toast.show(mensajeError(e), true); }
     });
-  }
-
-  registrada(r: GestionRegistrada) {
-    this.formulario.set(false);
-    this.toast.show(r.venta ? `Venta #${r.venta.id} registrada como Pendiente.` : 'Gestión registrada; no generó venta.');
-    this.cargar();
   }
 }
